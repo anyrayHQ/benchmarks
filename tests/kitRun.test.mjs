@@ -27,7 +27,7 @@ after(async () => {
 });
 
 /** A frozen one-scenario plan with a fake gateway, a stand-in Claude and a poisoned PATH. */
-async function setup({ holdout = 'none', marked = false, noise = true, testContext = null } = {}) {
+async function setup({ holdout = 'none', marked = false, noise = true, testContext = null, model } = {}) {
   const root = sharedTemp('kit-run-');
   const origin = originRepo(root);
   const copy = kitRunCopy(join(root, 'kit'));
@@ -37,7 +37,7 @@ async function setup({ holdout = 'none', marked = false, noise = true, testConte
   const poison = poisonClaude(join(root, 'poison'));
   const claude = fakeClaude(join(root, 'claude'), { costs: { direct: [1, 1.2], anyray: [0.5, 0.6] }, marked });
   const env = runEnv(join(root, 'home'), { gateway, poison });
-  const lock = await freezeWith(copy.root, dir, gateway.url, env);
+  const lock = await freezeWith(copy.root, dir, gateway.url, env, model);
   if (noise) writeNoise(dir);
   return { root, copy, dir, gateway, poison, claude, env, lock };
 }
@@ -64,6 +64,18 @@ function ranOk(s) {
 }
 
 const countedRounds = (record) => record.rounds.filter((r) => Number.isFinite(r.ratio));
+
+test('run uses the frozen non-default model in both arms without ANYRAY_LIVE_MODEL', async () => {
+  const model = 'claude-opus-5-5';
+  const s = await setup({ model });
+  delete s.env.ANYRAY_LIVE_MODEL;
+  assert.equal(s.lock.pins.model, model);
+  ranOk({ ...s, child: await run(s, ['--rounds', '1', '--json']) });
+
+  const sessions = s.claude.sessions();
+  assert.deepEqual(sessions.map(({ kind }) => kind).sort(), ['anyray', 'direct']);
+  assert.deepEqual(sessions.map((session) => session.model), [model, model]);
+});
 
 test('run measures the tenant\'s own defaults: no kinds header on any request, and the kinds the gateway reported are recorded as kindsObserved', async () => {
   const s = await markedRun();

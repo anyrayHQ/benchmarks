@@ -144,7 +144,7 @@ import { parseArmEnv, assertArmEnvSafe } from './lib/armEnv.mjs';
 import { SHADOW_HEADER, parseKinds, tallyKinds, formatKindTally, otherKindsThatActed, heldOutKinds } from './lib/optimizationKinds.mjs';
 import { experimentRules, sameRules, validExperimentName } from './lib/benchRule.mjs';
 import { resolveBenchKey, benchTenantSetup } from './lib/benchKey.mjs';
-import { bedrockOptions, bedrockSmallModel, probeGatewayRoute, assertBedrockRoute, modelMismatch } from './lib/bedrock.mjs';
+import { bedrockOptions, bedrockSmallModel, probeGatewayRoute, assertBedrockRoute, canonicalModel, modelMismatch } from './lib/bedrock.mjs';
 import { formatChecks } from './lib/connectChecks.mjs';
 import { runSdkAgent } from './lib/sdkAgent.mjs';
 import { runFrameworkAgent } from './lib/frameworkAgent.mjs';
@@ -1152,8 +1152,10 @@ async function main(args) {
     }
     const defaults = runDefaults();
     assertPlanPin(lock, 'client', args.client);
+    // Frozen execution checks the Claude Code build. The kit uses Codex pins for planning only.
+    if (args.client === 'codex') assertPlanPin(lock, 'client', 'claude-code');
     assertPlanPin(lock, 'provider', args.provider);
-    assertPlanPin(lock, 'model', defaults.model);
+    if (process.env.ANYRAY_LIVE_MODEL) assertPlanPin(lock, 'model', process.env.ANYRAY_LIVE_MODEL);
     if (args.compare !== 'control') assertPlanPin(lock, 'gatewayHost', gatewayHost(defaults.gateway));
     const claude = resolveClaudeBin(args.claudeBin);
     const version = claudeVersion(claude.bin);
@@ -1161,7 +1163,7 @@ async function main(args) {
     args.claude = { ...claude, version };
     args.planLock = lock;
   }
-  const cfg = loadConfig();
+  const cfg = loadConfig({ model: lock?.pins.model });
   const level = args.integrationLevel ? createBenchLevel({ gatewayUrl: cfg.run.gatewayUrl, adminKey: process.env.ANYRAY_ADMIN_KEY, clientKey: resolveBenchKey(process.env, () => {}).key, agent: process.env.ANYRAY_BENCH_AGENT_ID, user: process.env.ANYRAY_BENCH_USER_ID }) : null;
   const { main, control } = await withIntegrationLevel(args.integrationLevel, () => runAll(args, cfg), { level });
   if (main.status === 'rejected') throw main.reason;
@@ -1185,13 +1187,22 @@ async function main(args) {
   return lock ? { ok: true, command: 'run', planHash: lock.planHash, scenario: args.scenario, compare: args.compare, resultFile: file } : undefined;
 }
 
+function assertFrozenBedrockModel(lock, model) {
+  if (!lock || !model) return;
+  const expected = canonicalModel(lock.pins.model);
+  const found = canonicalModel(model);
+  // An undated pin can resolve to a dated Bedrock ID. A dated pin must match exactly.
+  if (found !== expected && found.replace(/-\d{8}$/, '') !== expected) assertPlanPin(lock, 'model', model);
+}
+
 /**
  * --provider bedrock: the direct arm's AWS profile and region, and the Bedrock model id
  * both arms end up on. Unless ANYRAY_BEDROCK_MODEL pins it, the id is read back from one
  * 1-token request through the gateway's org lane, which must be served by Bedrock.
  */
-export async function resolveBedrock(run, { env = process.env, probe = probeGatewayRoute } = {}) {
+export async function resolveBedrock(run, { env = process.env, probe = probeGatewayRoute, planLock } = {}) {
   const opts = bedrockOptions(env);
+  assertFrozenBedrockModel(planLock, opts.model);
   // The direct arm's small/fast model (lib/bedrock.mjs): what the gateway arm's Claude Code picks itself.
   const withSmall = (b) => ({ ...b, ...bedrockSmallModel(b.model, opts.smallModel) });
   if (!run.gatewayUrl) {
@@ -1200,6 +1211,7 @@ export async function resolveBedrock(run, { env = process.env, probe = probeGate
   }
   const route = await probe({ gatewayUrl: run.gatewayUrl, clientKey: resolveBenchKey(env, () => {}).key, model: run.model });
   const served = assertBedrockRoute(route, { pinned: opts.model });
+  assertFrozenBedrockModel(planLock, route.model);
   return withSmall({ ...opts, model: opts.model ?? served, modelSource: opts.model ? 'ANYRAY_BEDROCK_MODEL' : 'gateway route probe', gatewayServedAs: served ?? route.model });
 }
 
@@ -1598,7 +1610,7 @@ export async function runComparison(args, cfg, { prefix = '', schedule = createP
   record.arms = arms;
   record.provider = args.provider ?? 'anthropic';
   if (args.provider === 'bedrock') {
-    args.bedrock ??= await resolveBedrock(run);
+    args.bedrock ??= await resolveBedrock(run, { planLock: args.planLock });
     record.bedrock = args.bedrock;
     log(`provider bedrock: direct arm on AWS profile "${args.bedrock.profile}" (${args.bedrock.region}) as ${args.bedrock.model}, small/fast model ${args.bedrock.smallModel ?? "Claude Code's own"}` + (args.bedrock.gatewayServedAs ? `; the gateway serves ${run.model} as ${args.bedrock.gatewayServedAs}` : ''));
     if (/anthropic\./.test(args.bedrock.gatewayServedAs ?? '') && args.bedrock.gatewayServedAs !== args.bedrock.model) log(`  WARNING: the arms are on different Bedrock ids (${args.bedrock.model} vs ${args.bedrock.gatewayServedAs})`);

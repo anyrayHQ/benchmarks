@@ -84,6 +84,33 @@ test('resolveBedrock: the direct arm takes the id the gateway serves, unless one
   await assert.rejects(resolveBedrock({ gatewayUrl: null, model: 'm' }, { env: {}, probe }), /needs ANYRAY_BEDROCK_MODEL/);
 });
 
+test('resolveBedrock refuses a conflicting frozen model override before probing the gateway', async () => {
+  const model = 'claude-opus-5-5';
+  const override = 'us.anthropic.claude-sonnet-5';
+  const planLock = { pins: { model } };
+  const probe = () => assert.fail('an explicit conflict must be rejected before the route probe');
+  await assert.rejects(
+    resolveBedrock({ gatewayUrl: GW, model }, { env: { ANYRAY_BEDROCK_MODEL: override }, probe, planLock }),
+    { code: 'plan_pin_mismatch', fields: { pin: 'model', expected: model, found: override } },
+  );
+});
+
+test('resolveBedrock checks the gateway model against the freeze and accepts an equivalent profile ID', async () => {
+  const model = 'claude-haiku-4-5';
+  const planLock = { pins: { model } };
+  const run = { gatewayUrl: GW, model };
+  const env = { ANYRAY_CLIENT_KEY: KEY };
+  const probe = (model) => async () => ({ provider: 'bedrock', model });
+  const equivalent = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
+  assert.equal((await resolveBedrock(run, { env, planLock, probe: probe(equivalent) })).model, equivalent);
+
+  const other = 'us.anthropic.claude-sonnet-5';
+  await assert.rejects(
+    resolveBedrock(run, { env, planLock, probe: probe(other) }),
+    { code: 'plan_pin_mismatch', fields: { pin: 'model', expected: model, found: other } },
+  );
+});
+
 test('Bedrock model ids price as their canonical model', () => {
   const pricing = { models: { 'claude-sonnet-5': { input: 3, output: 15 }, 'claude-haiku-4-5': { input: 1, output: 5 } } };
   assert.equal(canonicalModel('us.anthropic.claude-sonnet-5'), 'claude-sonnet-5');
