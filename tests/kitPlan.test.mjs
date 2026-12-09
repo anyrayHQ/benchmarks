@@ -10,11 +10,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT_ROOT, REF, fixScenario, tempDir, writeScenariosDir } from './kitFixtures.mjs';
+import { KIT_ROOT, REF, fixScenario, freezeOk, tempDir, writeScenariosDir } from './kitFixtures.mjs';
 import {
   ADMIN_KEY, HEX40, MIN_PUBLIC_ROUNDS, TEST_SHAPES, byId, expectedPrediction, fakeGateway, firstShape, formulaDetectable,
   formulaPairs, gitHead, json, kitAsync, kitCopy, npmRunAsync, planEnv, planOk, planRun, readCatalog, shapeGrid,
-  shapeScenario, shapedScenarios,
+  shapeScenario, shapedScenarios, spawnAsync,
 } from './kitPlanFixtures.mjs';
 
 const BUDGET = ['--budget-usd', '500', '--session-cost-usd', '0.15'];
@@ -346,6 +346,43 @@ test('plan validates the scenarios as freeze does, plus mcpTools, and refuses be
   assert.equal(json(missing, 'plan --json (missing dir)').code, 'scenarios_dir_not_found');
   assert.equal(missing.status, 4);
   assert.deepEqual(gateway.requests, [], 'a plan refused on its scenarios made a request');
+});
+
+test('the plugin archives an explicitly replaced draft and plans and freezes the replacement', async (t) => {
+  const root = tempDir(t);
+  const dir = writeScenariosDir(root, {
+    'client-1': { doc: { source: 'client', task: 'First test' }, files: { 'draft.txt': 'draft attachment' } },
+    'client-2': shapeScenario({}, { task: 'Replacement test' }),
+  }, 'anyray-test');
+  const oldYaml = readFileSync(join(dir, 'client-1', 'scenario.yaml'));
+  const gateway = await fakeGateway(t);
+  const original = json(await planRun(t, dir, gateway, [...BUDGET, '--json']), 'plan with both tests active');
+  assert.deepEqual([original.code, original.scenario, original.field], ['scenario_invalid', 'client-1', 'repo']);
+  assert.deepEqual(gateway.requests, []);
+
+  const skill = readFileSync(join(KIT_ROOT, 'skills', 'anyray-test', 'SKILL.md'), 'utf8');
+  const archive = /### Replace an unfinished test\n[\s\S]*?^```sh\n([\s\S]*?)^```/m.exec(skill)?.[1];
+  assert.ok(archive, 'the plugin provides an executable archive step');
+  const move = (id) => spawnAsync('sh', ['-c', archive.replace('client-<old-n>', id)], { cwd: root, env: planEnv(t) });
+  const moved = await move('client-1');
+  assert.equal(moved.status, 0, moved.stderr);
+  assert.ok(!existsSync(join(dir, 'client-1')));
+  const archives = readdirSync(join(dir, '.drafts'));
+  assert.equal(archives.length, 1);
+  assert.equal(moved.stdout.trim(), `anyray-test/.drafts/${archives[0]}/client-1`);
+  const saved = join(dir, '.drafts', archives[0], 'client-1');
+  assert.deepEqual(readFileSync(join(saved, 'scenario.yaml')), oldYaml);
+  assert.equal(readFileSync(join(saved, 'draft.txt'), 'utf8'), 'draft attachment');
+
+  const plan = planOk(await planRun(t, dir, gateway, [...BUDGET, '--json']), 'plan after archiving');
+  assert.deepEqual(plan.scenarios.map(({ id }) => id), ['client-2']);
+  const { lock } = freezeOk(t, dir, ['--gateway', gateway.url]);
+  assert.deepEqual(lock.scenarios.map(({ id }) => id), ['client-2']);
+
+  assert.notEqual((await move('client-2')).status, 0, 'the archive step refuses after freeze');
+  const verified = json(await kitAsync(t, ['verify', '--scenarios-dir', dir, '--json']), 'verify after the refused archive');
+  assert.equal(verified.ok, true);
+  assert.equal(verified.planHash, lock.planHash);
 });
 
 // --session-cost-usd is optional since ANY-1515 (a budget-only plan: kitPlanBudgetOnly.test.mjs);

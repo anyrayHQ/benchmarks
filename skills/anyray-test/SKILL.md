@@ -123,10 +123,11 @@ Write or Edit when available.
 ## Define
 
 When the message already contains the client's task, write it before anything
-else to `anyray-test/client-1/scenario.yaml`, starting
-with `source: client` and `task:` holding exactly their words. Use lossless YAML
-quoting, with no added sentence, trailing period or changed capitalisation. This
-initial file may be incomplete while preflight is blocked. If the task is absent,
+else to the next unused `anyray-test/client-<n>/scenario.yaml`, starting at
+`anyray-test/client-1/scenario.yaml`. Set `source: client` and put exactly their
+words in `task:`. Use lossless YAML quoting, with no added sentence, trailing
+period or changed capitalisation. This initial file may be incomplete while
+preflight is blocked. If the task is absent,
 ask for the test they planned to run: a task, script or description.
 
 If they have no test in mind, offer a starter instead of leaving them stuck. Read
@@ -145,8 +146,8 @@ Use `anyray-test/client-<n>/scenario.yaml` for further tests the user supplies.
 Keep ids neutral because they can reach attribution and reports. Preserve existing
 client files; a user changes a task only by typing new words to record verbatim.
 Even an invitation to reword does not permit rewriting the client's task. In the
-response, repeat their test word for word and label it `source: client`; never
-offer it as deselectable.
+response, repeat their test word for word and label it `source: client`. Keep it
+selected unless the client explicitly replaces it.
 
 Inspect the repo locally and propose two or three extra scenarios, each under
 `anyray-test/proposed-<n>/scenario.yaml` with `source: proposed`. Consider redoing a
@@ -155,8 +156,9 @@ parity is predicted. Label that expectation as a hypothesis until plan confirms
 it. If the repo is unavailable, describe provisional proposals without inventing
 repo facts. Ask which proposals to include; keep the client's test in every choice.
 
-Before planning, complete `repo.git`, a 40-character pinned `repo.ref`, and exactly
-one grading key: `check`, `citations` or `keyFacts`. Complete caps, local patch or
+For each scenario the client chose to run, complete `repo.git`, a 40-character
+pinned `repo.ref`, and exactly one grading key (`check`, `citations` or `keyFacts`).
+Complete caps, local patch or
 paste files and `mcpTools` when relevant, without changing client `task` or `source`.
 Ask once, per scenario, what a passing run looks like in their words, and record
 it as `expect:` (one or two plain sentences, up to 300 characters) beside the
@@ -165,6 +167,33 @@ grading key and record it only after they say yes. It is optional: without it th
 report says "Expected: not stated". It is frozen with the plan, so it cannot be
 reworded after the results are in.
 Keep scenario content local and ignored by git; do not commit or upload it.
+
+### Replace an unfinished test
+
+When the client explicitly replaces a test before freeze, archive that draft
+before planning the replacement. Move its entire directory into
+`anyray-test/.drafts/` so its task, patches and pastes stay together. The
+kit skips hidden directories. If it is unclear whether the client wants to add
+or replace the test, ask before moving any files.
+
+Use the archive step before freeze. Fill in the exact superseded client ID for
+`client-<old-n>` and run this from the same directory as the kit commands.
+
+```sh
+old='client-<old-n>'
+test ! -e anyray-test/plan.lock.json &&
+  test -f "anyray-test/$old/scenario.yaml" &&
+  test ! -L anyray-test/.drafts &&
+  mkdir -p anyray-test/.drafts &&
+  saved=$(mktemp -d "anyray-test/.drafts/$old-XXXXXX") &&
+  mv "anyray-test/$old" "$saved/" &&
+  printf '%s\n' "$saved/$old"
+```
+
+Tell the client where the draft was saved and plan the replacement with the
+other scenarios they chose to keep. If the archive step fails, report the
+blocker before planning. For a frozen plan, follow the replacement review and
+approval in Freeze.
 
 ## Plan
 
@@ -185,6 +214,9 @@ pairs needed and planned, the detectable effect, and `spendCeilingUsd`. Copy the
 kit's numbers without recomputing or rounding them. Explain `resolvable: false`
 without promising savings. Ask whether the budget is acceptable or needs a new
 plan. A refusal stops the flow; name its code and fix rather than bypassing it.
+For `scenario_invalid`, complete the named field for a test the client wants
+to run. For an unfinished test they explicitly replaced, use the Define archive
+step before retrying.
 
 When the plan JSON's tenant has `kindsEvaluated`, show its count as the kit's
 line: "N kinds will be evaluated on test sessions only."
@@ -311,8 +343,10 @@ and Start gates for future paid work.
 ## Guardrails
 
 - The client's test is recorded verbatim as `source: client` in
-  `anyray-test/client-<n>/scenario.yaml` and is never dropped or rewritten, even
-  when invited to reword it. Our proposals use `proposed-<n>` and `source: proposed`.
+  `anyray-test/client-<n>/scenario.yaml` and is never dropped or rewritten when
+  offering proposals, even when invited to reword it. Preserve explicitly
+  replaced drafts in the local archive. Our proposals use `proposed-<n>` and
+  `source: proposed`.
 - No paid command before an explicit Start: `noise` and `run` spend the user's
   money. Start is never a default. Before Start, never run or print either command.
 - Verdict words come from the kit's output and are never reworded or rounded.
