@@ -331,6 +331,18 @@ test('SKILL.md offers a starter test, as source: proposed, when the user has non
   assert.match(body, /starter.{0,400}(only|never).{0,80}(yes|confirm|approv)/i, 'nothing is recorded without their yes');
 });
 
+test('Define reuses the active client scenario when the user resumes after blocked preflight', () => {
+  const define = norm(sectionOf(readSkill(), 'Define'));
+  assert.match(define, /when the client resumes the same test.{0,150}reuse the existing active client scenario/);
+  assert.match(define, /allocate a new id only for the first test or an explicit addition or replacement/);
+});
+
+test('Define writes proposals into active scenario directories only after selection', () => {
+  const define = norm(sectionOf(readSkill(), 'Define'));
+  assert.match(define, /ask which proposals to include.{0,180}write only accepted proposals to `anyray-test\/proposed-<n>\/scenario.yaml`/);
+  assert.match(define, /archive any previously saved proposal the client declines/);
+});
+
 test('SKILL.md carries the kit\'s tie note beside a verdict whose interval includes 1, and never softens the Rule 0 word', () => {
   const body = readSkill().replace(/\s+/g, ' ');
   assert.match(body, /`tieNote`/, 'the kit\'s own words for a result inside the noise of parity');
