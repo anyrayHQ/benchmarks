@@ -143,6 +143,37 @@ test('run_agent uses the frozen non-default model without ANYRAY_LIVE_MODEL', (t
   assert.deepEqual(claude.sessions().map((session) => session.model), [model, model]);
 });
 
+test('run_agent refuses frozen Codex execution before invoking a client binary', (t) => {
+  const parent = tempDir(t);
+  const dir = writeScenariosDir(parent, { 'acme-fix': fixScenario({ repo: { git: join(parent, 'missing-origin'), ref: REF } }) });
+  freezeOk(t, dir, ['--client', 'codex', '--model', 'gpt-6-sol']);
+  const claude = fakeClaude(t);
+  const env = kitEnv(tempDir(t, 'kit-home-'), { ANYRAY_CLAUDE_BIN: claude.bin });
+  delete env.ANYRAY_LIVE_MODEL;
+  const args = ['--scenarios-dir', dir, '--scenario', 'acme-fix', '--compare', 'control', '--client', 'codex', '--json'];
+  const child = runAgent(t, args, { env });
+  const { code, pin, expected, found } = onlyJson(child, 'run_agent --json with a Codex plan');
+  assert.deepEqual({ code, pin, expected, found }, { code: 'plan_pin_mismatch', pin: 'client', expected: 'codex', found: 'claude-code' });
+  assert.equal(child.status, 3);
+  assert.deepEqual(claude.invocations(), []);
+});
+
+test('run_agent refuses a Bedrock model that conflicts with the frozen plan before starting a session', (t) => {
+  const model = 'claude-opus-5-5';
+  const override = 'us.anthropic.claude-sonnet-5';
+  const parent = tempDir(t);
+  const dir = writeScenariosDir(parent, { 'acme-fix': runScenario(originRepo(parent)) });
+  freezeOk(t, dir, ['--provider', 'bedrock', '--model', model]);
+  const claude = fakeSessionClaude(join(parent, 'claude'));
+  const env = kitEnv(tempDir(t, 'kit-home-'), { ANYRAY_BEDROCK_MODEL: override });
+  delete env.ANYRAY_LIVE_MODEL;
+  const child = runAgent(t, runArgs(dir, claude, '--provider', 'bedrock', '--rounds', '1', '--json'), { env });
+  const { code, pin, expected, found } = onlyJson(child, 'run_agent --json with a conflicting Bedrock model');
+  assert.deepEqual({ code, pin, expected, found }, { code: 'plan_pin_mismatch', pin: 'model', expected: model, found: override });
+  assert.equal(child.status, 3);
+  assert.deepEqual(claude.sessions(), []);
+});
+
 test('npm run -s agent: a relative --scenarios-dir resolves from where npm was run, and stdout stays JSON', (t) => {
   const parent = tempDir(t);
   writeScenariosDir(parent, twoScenarios(), 'client-tests');
