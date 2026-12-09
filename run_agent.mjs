@@ -1153,7 +1153,7 @@ async function main(args) {
     const defaults = runDefaults();
     assertPlanPin(lock, 'client', args.client);
     assertPlanPin(lock, 'provider', args.provider);
-    assertPlanPin(lock, 'model', defaults.model);
+    if (process.env.ANYRAY_LIVE_MODEL) assertPlanPin(lock, 'model', process.env.ANYRAY_LIVE_MODEL);
     if (args.compare !== 'control') assertPlanPin(lock, 'gatewayHost', gatewayHost(defaults.gateway));
     const claude = resolveClaudeBin(args.claudeBin);
     const version = claudeVersion(claude.bin);
@@ -1161,7 +1161,7 @@ async function main(args) {
     args.claude = { ...claude, version };
     args.planLock = lock;
   }
-  const cfg = loadConfig();
+  const cfg = loadConfig({ model: lock?.pins.model });
   const level = args.integrationLevel ? createBenchLevel({ gatewayUrl: cfg.run.gatewayUrl, adminKey: process.env.ANYRAY_ADMIN_KEY, clientKey: resolveBenchKey(process.env, () => {}).key, agent: process.env.ANYRAY_BENCH_AGENT_ID, user: process.env.ANYRAY_BENCH_USER_ID }) : null;
   const { main, control } = await withIntegrationLevel(args.integrationLevel, () => runAll(args, cfg), { level });
   if (main.status === 'rejected') throw main.reason;

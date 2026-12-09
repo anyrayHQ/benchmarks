@@ -54,6 +54,9 @@ test('execution refusals happen before even the version invocation, without need
   const run = (extra = {}) => kit(t, ['run', '--scenarios-dir', dir, '--claude-bin', claude.bin, '--rounds', '1', '--json'], { env: { ...env, ...extra } });
   assert.equal(onlyJson(run(), 'missing noise').code, 'plan_noise_missing');
   writeNoise(dir, lock, measurement(lock));
+  const conflict = 'claude-opus-5-5';
+  const { code, pin, expected, found } = onlyJson(run({ ANYRAY_LIVE_MODEL: conflict }), 'conflicting model');
+  assert.deepEqual({ code, pin, expected, found }, { code: 'plan_pin_mismatch', pin: 'model', expected: PINS.model, found: conflict });
   for (const [extra, code] of [
     [{ ANYRAY_GATEWAY_URL: 'https://other.example.test' }, 'plan_pin_mismatch'],
     [{ ANYRAY_BENCH_EXTRA_HEADERS: 'x-anyray-tool-defer: off' }, 'env_refused'],

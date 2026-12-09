@@ -1,8 +1,7 @@
 // run_agent.mjs --scenarios-dir (ANY-1485): a client's scenarios run only as the plan they
 // froze. The gate runs before anything else, so a refused run never invokes the Claude
-// binary at all (a stand-in `claude` records every call). No network, no real session:
-// the one run that passes the gate stops at its scenario's repo, a local path that does
-// not exist.
+// binary at all. The tests that pass the gate use local repo paths and a stand-in
+// `claude` that records every call.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +11,7 @@ import {
   HEX64, PINS, REF, changeOneByte, fakeClaude, fixScenario, freezeOk, kitEnv, npmRun, onlyJson, runAgent, tempDir,
   twoScenarios, writeScenariosDir,
 } from './kitFixtures.mjs';
+import { fakeClaude as fakeSessionClaude, originRepo, runScenario } from './kitRunFixtures.mjs';
 
 /** The kit's run, the cheapest shape: direct vs direct, one round, a pinned stand-in Claude. */
 const runArgs = (dir, claude, ...more) => ['--scenarios-dir', dir, '--scenario', 'acme-fix', '--compare', 'control', '--claude-bin', claude.bin, ...more];
@@ -125,6 +125,22 @@ test('a matching plan passes the gate: the run loads the scenario from --scenari
   assert.deepEqual({ ok: out.ok, command: out.command, code: out.code }, { ok: false, command: 'run', code: 'run_failed' });
   assert.ok(!child.stdout.includes('no-such-origin-zqx4417'), 'stdout carries no diagnostics');
   assert.ok(!child.stdout.includes(lock.nonce) && !child.stderr.includes(lock.nonce), 'the nonce is never printed');
+});
+
+test('run_agent uses the frozen non-default model without ANYRAY_LIVE_MODEL', (t) => {
+  const model = 'claude-opus-5-5';
+  const parent = tempDir(t);
+  const dir = writeScenariosDir(parent, { 'acme-fix': runScenario(originRepo(parent)) });
+  const { lock } = freezeOk(t, dir, ['--model', model]);
+  const claude = fakeSessionClaude(join(parent, 'claude'));
+  const env = kitEnv(tempDir(t, 'kit-home-'));
+  delete env.ANYRAY_LIVE_MODEL;
+  const child = runAgent(t, runArgs(dir, claude, '--rounds', '1', '--json'), { env });
+
+  const out = onlyJson(child, 'run_agent --json with a non-default frozen model');
+  assert.equal(out.ok, true, child.stdout + child.stderr);
+  assert.equal(out.planHash, lock.planHash);
+  assert.deepEqual(claude.sessions().map((session) => session.model), [model, model]);
 });
 
 test('npm run -s agent: a relative --scenarios-dir resolves from where npm was run, and stdout stays JSON', (t) => {

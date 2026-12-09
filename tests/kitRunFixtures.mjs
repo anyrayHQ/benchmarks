@@ -186,7 +186,7 @@ let settingsText = '';
 try { settingsText = fs.readFileSync(opt('--settings'), 'utf8'); } catch {}
 const apiKey = process.env.ANTHROPIC_API_KEY || '';
 const procCreds = { apiKey: Boolean(apiKey), apiKeySha: apiKey ? crypto.createHash('sha256').update(apiKey).digest('hex').slice(0, 12) : null, oauth: Boolean(process.env.CLAUDE_CODE_OAUTH_TOKEN), keyInSettings: Boolean(apiKey) && settingsText.includes(apiKey) };
-log({ session: true, kind, ordinal, cost, behaviour, sessionId, bin: __filename, procCreds, sandbox: process.env.IS_SANDBOX ?? null, headerNames: lines.map((l) => l.slice(0, l.indexOf(':')).trim().toLowerCase()) });
+log({ session: true, kind, model, ordinal, cost, behaviour, sessionId, bin: __filename, procCreds, sandbox: process.env.IS_SANDBOX ?? null, headerNames: lines.map((l) => l.slice(0, l.indexOf(':')).trim().toLowerCase()) });
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 // The session is over without a further turn: stop reading stdin, so the process ends on its
 // own once stdout has drained (process.exit could cut a pipe write short on macOS).
@@ -431,11 +431,11 @@ export function kitRunCopy(root) {
 export const kitIn = (kitRoot, args, { env, cwd = kitRoot, timeout = 180_000 } = {}) =>
   spawnAsync(process.execPath, [join(kitRoot, 'tools', 'kit.mjs'), ...args], { env, cwd, timeout });
 
-export const PIN_ARGS = (gatewayUrl) => ['--model', PINS.model, '--provider', PINS.provider, '--client', PINS.client, '--client-version', PINS.clientVersion, '--gateway', gatewayUrl];
+export const PIN_ARGS = (gatewayUrl, model = PINS.model) => ['--model', model, '--provider', PINS.provider, '--client', PINS.client, '--client-version', PINS.clientVersion, '--gateway', gatewayUrl];
 
 /** Freeze `dir` with the kit copy; returns the lock (asserting it worked). */
-export async function freezeWith(kitRoot, dir, gatewayUrl, env) {
-  const child = await kitIn(kitRoot, ['freeze', '--scenarios-dir', dir, ...PIN_ARGS(gatewayUrl), '--json'], { env });
+export async function freezeWith(kitRoot, dir, gatewayUrl, env, model) {
+  const child = await kitIn(kitRoot, ['freeze', '--scenarios-dir', dir, ...PIN_ARGS(gatewayUrl, model), '--json'], { env });
   const out = json(child, 'freeze --json (kit copy)');
   assert.equal(out.ok, true, `freeze must succeed before this test can check anything: ${JSON.stringify(out)} ${child.stderr.slice(0, 400)}`);
   return readLock(dir);

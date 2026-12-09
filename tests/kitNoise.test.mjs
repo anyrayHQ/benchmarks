@@ -23,11 +23,12 @@ import {
 const GW = 'https://gw.example.test'; // pinned at freeze; a control run never touches a gateway
 const CHECK_LONG = TEST_SHAPES.find((s) => s.id === 't-cc-check-long');
 const TARGET = (CHECK_LONG.band.lo + CHECK_LONG.band.hi) / 2;
+const FROZEN_MODEL = 'claude-opus-5-5';
 // Direct costs that differ round to round, so the measured SD is far from the 0.924 prior.
 const DIRECT_COSTS = [1.0, 1.3, 0.85, 1.1, 0.95, 1.2, 0.9];
 
 /** A frozen plan with `scenarios`, a kit copy, a stand-in Claude and a poisoned PATH, in one temp root. */
-async function setup(scenarios) {
+async function setup(scenarios, model) {
   const root = sharedTemp('kit-noise-');
   const origin = originRepo(root);
   const copy = kitRunCopy(join(root, 'kit'));
@@ -35,7 +36,7 @@ async function setup(scenarios) {
   const poison = poisonClaude(join(root, 'poison'));
   const claude = fakeClaude(join(root, 'claude'), { costs: { direct: DIRECT_COSTS, anyray: [0.5] } });
   const env = runEnv(join(root, 'home'), { poison });
-  const lock = await freezeWith(copy.root, dir, GW, env);
+  const lock = await freezeWith(copy.root, dir, GW, env, model);
   return { root, copy, dir, poison, claude, env, lock };
 }
 
@@ -43,7 +44,8 @@ const noise = (s, args) => kitIn(s.copy.root, ['noise', '--scenarios-dir', s.dir
 
 // Two scenarios, six rounds each, `--json`: run once, read by the leaf tests below.
 const twoScenarioNoise = once(async () => {
-  const s = await setup((origin) => ({ 'check-long': runScenario(origin, { marked: true }), facts: factsScenario(origin) }));
+  const s = await setup((origin) => ({ 'check-long': runScenario(origin, { marked: true }), facts: factsScenario(origin) }), FROZEN_MODEL);
+  delete s.env.ANYRAY_LIVE_MODEL;
   const child = await noise(s, ['--json']);
   return { ...s, child };
 });
@@ -69,6 +71,7 @@ test('noise runs six direct-vs-direct rounds for every frozen scenario, one at a
   const sessions = s.claude.sessions();
   assert.equal(sessions.length, 2 * 2 * NOISE_MIN_ROUNDS, 'two arms per round, six rounds, two scenarios');
   assert.ok(sessions.every((x) => x.kind === 'direct'), 'a noise round never goes through a gateway');
+  assert.deepEqual([...new Set(sessions.map((session) => session.model))], [FROZEN_MODEL], 'both arms use the frozen model');
   assert.equal(s.poison.calls(), 0, 'the `claude` on PATH was never run');
 
   // One round at a time, round k of every scenario (in id order) before round k+1 of any.
