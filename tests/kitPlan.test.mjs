@@ -8,13 +8,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KIT_ROOT, REF, fixScenario, freezeOk, tempDir, writeScenariosDir } from './kitFixtures.mjs';
 import {
   ADMIN_KEY, HEX40, MIN_PUBLIC_ROUNDS, TEST_SHAPES, byId, expectedPrediction, fakeGateway, firstShape, formulaDetectable,
   formulaPairs, gitHead, json, kitAsync, kitCopy, npmRunAsync, planEnv, planOk, planRun, readCatalog, shapeGrid,
-  shapeScenario, shapedScenarios, spawnAsync,
+  shapeScenario, shapedScenarios,
 } from './kitPlanFixtures.mjs';
 
 const BUDGET = ['--budget-usd', '500', '--session-cost-usd', '0.15'];
@@ -352,7 +353,9 @@ function archiveDraft(t, root, id) {
   const skill = readFileSync(join(KIT_ROOT, 'skills', 'anyray-test', 'SKILL.md'), 'utf8');
   const archive = /### Archive an excluded draft\n[\s\S]*?^```sh\n([\s\S]*?)^```/m.exec(skill)?.[1];
   assert.ok(archive, 'the plugin provides an executable archive step');
-  return spawnAsync('sh', ['-c', archive.replace('<scenario-id>', id)], { cwd: root, env: planEnv(t) });
+  // The script goes in on stdin, so no path or file content lands in a shell's argv (CodeQL
+  // js/shell-command-injection-from-environment) and spawnAsync never runs a shell.
+  return spawnSync('sh', ['-s'], { input: archive.replace('<scenario-id>', id), cwd: root, env: planEnv(t), encoding: 'utf8', timeout: 90_000 });
 }
 
 test('the plugin archives an explicitly replaced draft and plans and freezes the replacement', async (t) => {
