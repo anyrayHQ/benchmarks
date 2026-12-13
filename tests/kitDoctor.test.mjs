@@ -12,7 +12,7 @@
 
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { PINS, kitEnv, tempDir } from './kitFixtures.mjs';
 import { json, spawnAsync } from './kitPlanFixtures.mjs';
@@ -215,6 +215,48 @@ test('an unreachable gateway fails gateway_context with gateway_unreachable, exi
   assert.equal(byId.gateway_probe.ok, false, 'no probe gets through an unreachable gateway');
   assert.equal(child.status, 2);
   noSecrets(child, 'doctor --json (unreachable gateway)');
+});
+
+// Off macOS, Claude Code keeps its sign-in in <config dir>/.credentials.json (CLAUDE_CONFIG_DIR,
+// else ~/.claude), not a keychain. The kit read only the macOS keychain, so on a signed-in Linux
+// machine doctor failed upstream_credential with a fix ("Sign in to Claude Code") that could not
+// help, and skipped the probe.
+const LINUX_LOGIN = 'sk-ant-oat01-synthetic-linux-login';
+const writeClaudeLogin = (dir, accessToken = LINUX_LOGIN) => {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken, expiresAt: Date.now() + 6 * 3600_000 } }), { mode: 0o600 });
+};
+const withoutUpstreamToken = (env) => { const { ANYRAY_UPSTREAM_TOKEN: _, ...rest } = env; return rest; };
+const offMac = { skip: process.platform === 'darwin' && 'macOS reads the keychain' };
+
+test('off macOS, doctor uses the Claude Code sign-in in ~/.claude/.credentials.json: upstream_credential passes and the probe carries it', offMac, async (t) => {
+  const s = await setup(tempDir(t, 'kit-doctor-'));
+  writeClaudeLogin(join(s.home, '.claude'));
+  const child = await doctor(s, ['--json'], withoutUpstreamToken(s.env));
+  const { byId } = checksOf(child, 'doctor --json (Linux sign-in)');
+  assert.deepEqual(failing(byId), [], 'no check fails on a signed-in Linux machine');
+  const sent = s.gateway.inference();
+  assert.equal(sent.length, 1, 'the probe ran');
+  assert.ok(String(sent[0].authorization).includes(LINUX_LOGIN), 'with the Claude Code sign-in as the upstream credential');
+  assert.ok(!`${child.stdout}${child.stderr}`.includes(LINUX_LOGIN), 'and never printed it');
+});
+
+test('off macOS, doctor reads the sign-in from CLAUDE_CONFIG_DIR when Claude Code is pointed there', offMac, async (t) => {
+  const s = await setup(tempDir(t, 'kit-doctor-'));
+  const configDir = join(s.root, 'claude-config');
+  writeClaudeLogin(configDir);
+  const child = await doctor(s, ['--json'], { ...withoutUpstreamToken(s.env), CLAUDE_CONFIG_DIR: configDir });
+  const { byId } = checksOf(child, 'doctor --json (CLAUDE_CONFIG_DIR)');
+  assert.equal(byId.upstream_credential.ok, true, JSON.stringify(byId.upstream_credential));
+  assert.ok(String(s.gateway.inference()[0]?.authorization).includes(LINUX_LOGIN), 'the probe carries that sign-in');
+});
+
+test('off macOS with no sign-in file and no ANYRAY_UPSTREAM_TOKEN, upstream_credential still fails with upstream_credential_missing', offMac, async (t) => {
+  const s = await setup(tempDir(t, 'kit-doctor-'));
+  const child = await doctor(s, ['--json'], withoutUpstreamToken(s.env));
+  const { byId } = checksOf(child, 'doctor --json (no sign-in)');
+  assert.equal(byId.upstream_credential.code, 'upstream_credential_missing');
+  assert.deepEqual(s.gateway.inference(), [], 'no probe without a credential');
 });
 
 test('a refused header variable set fails header_envs with env_refused, exit 2', async (t) => {

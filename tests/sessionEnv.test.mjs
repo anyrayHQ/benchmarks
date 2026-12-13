@@ -7,9 +7,10 @@
 
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sessionEnv } from '../lib/agentRun.mjs';
+import { seatTokenExpiresAt, sessionEnv } from '../lib/agentRun.mjs';
 import { spawnAsync } from './kitPlanFixtures.mjs';
 import { fakeClaude, fakeRunGateway, kitRunCopy, originRepo, poisonClaude, runEnv, runScenario, sharedTemp, writeDir } from './kitRunFixtures.mjs';
 
@@ -38,6 +39,36 @@ test('the rest of the session env is what it was: PATH, HOME, GOFLAGS and the ar
 test('the arm env still wins over what the kit sets itself', () => {
   const env = sessionEnv({ home: '/h', provider: 'bedrock', procEnv: { GOFLAGS: '-mod=vendor' }, env: { PATH: '/bin' } });
   assert.equal(env.GOFLAGS, '-mod=vendor');
+});
+
+// Off macOS the arms take the seat token from Claude Code's own sign-in file, as doctor does, and
+// the kit reads its expiry from there too: before, both called the macOS-only `security` tool.
+const offMac = { skip: process.platform === 'darwin' && 'macOS reads the keychain' };
+const LOGIN = 'sk-ant-oat01-synthetic-arm-login';
+function signedInHome(t, expiresAt) {
+  const home = mkdtempSync(join(tmpdir(), 'kit-login-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, '.claude'));
+  writeFileSync(join(home, '.claude', '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: LOGIN, expiresAt } }), { mode: 0o600 });
+  return home;
+}
+
+test('off macOS, a seat arm runs on the Claude Code sign-in in ~/.claude/.credentials.json', offMac, (t) => {
+  const env = sessionEnv({ home: '/h', env: { PATH: '/bin', HOME: signedInHome(t, Date.now() + 3600_000) } });
+  assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, LOGIN);
+  assert.equal(env.HOME, '/h', 'the arm still runs in its own HOME');
+});
+
+test('off macOS, the seat token\'s expiry is read from the same sign-in, so the pause check can run', offMac, (t) => {
+  const at = Date.now() + 2 * 3600_000;
+  assert.equal(seatTokenExpiresAt({ HOME: signedInHome(t, at) }), at);
+});
+
+test('ANYRAY_UPSTREAM_TOKEN still wins over the sign-in, and its lifetime stays the caller\'s', (t) => {
+  const home = signedInHome(t, Date.now() + 3600_000);
+  const env = sessionEnv({ home: '/h', env: { PATH: '/bin', HOME: home, ANYRAY_UPSTREAM_TOKEN: 'sk-ant-oat01-synthetic-own' } });
+  assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-synthetic-own');
+  assert.equal(seatTokenExpiresAt({ HOME: home, ANYRAY_UPSTREAM_TOKEN: 'sk-ant-oat01-synthetic-own' }), null);
 });
 
 // Wiring: the same through the real run_agent.mjs CLI, with a stand-in Claude and gateway. Costs nothing.
