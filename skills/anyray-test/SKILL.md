@@ -38,10 +38,10 @@ Write or Edit when available.
   `anyray-test--v<version>`. For this release the setup is:
 
   ```bash
-  git clone --branch anyray-test--v0.4.0 --single-branch https://github.com/anyrayHQ/benchmarks.git "${CLAUDE_PLUGIN_DATA}/kit"
+  git clone --branch anyray-test--v0.4.1 --single-branch https://github.com/anyrayHQ/benchmarks.git "${CLAUDE_PLUGIN_DATA}/kit"
   npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" ci
   git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse HEAD
-  git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse 'anyray-test--v0.4.0^{commit}'
+  git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse 'anyray-test--v0.4.1^{commit}'
   ```
 
   The two commits must match. Check the kit's scripts, lockfile and dependencies.
@@ -232,10 +232,13 @@ line: "N kinds will be evaluated on test sessions only."
 
 Show the scenarios, pins, predictions and ceiling and ask for approval to freeze.
 Put "Review plan (Recommended)" first when review is still needed. Approval to
-freeze is separate from Start. On approval, fill the confirmed pins and run:
+freeze is separate from Start. Do not ask for a model: freeze pins the kit's
+default, the model doctor probed, and noise and run use the pinned model. Pass
+`--model` only for a model the user names without being asked. On approval,
+fill the confirmed pins and run:
 
 ```bash
-npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" run -s freeze -- --scenarios-dir anyray-test --model <model> --provider <provider> --client claude-code --client-version <version> --gateway <gateway-url> --json
+npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" run -s freeze -- --scenarios-dir anyray-test --provider <provider> --client claude-code --client-version <version> --gateway <gateway-url> --json
 npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" run -s verify -- --scenarios-dir anyray-test --json
 ```
 

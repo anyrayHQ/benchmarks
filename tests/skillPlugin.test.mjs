@@ -607,9 +607,21 @@ function sectionOf(text, heading) {
   return text.slice(start, end === -1 ? text.length : end);
 }
 
-test('the plugin and its marketplace entry are at 0.4.0, the release whose results disclose shadow kinds', () => {
-  assert.equal(readJson(PLUGIN).version, '0.4.0');
-  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.0');
+test('the plugin and its marketplace entry are at 0.4.1, the release whose run uses the model the plan froze (ANY-3055)', () => {
+  assert.equal(readJson(PLUGIN).version, '0.4.1');
+  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.1');
+});
+
+// ANY-3055: the freeze line once carried `--model <model>` with no source for it, so an agent
+// asked its own model question, recommended a model the kit's default disagreed with, and the run
+// refused the plan. The kit pins its default (the model doctor probed); the skill asks nothing.
+test('freeze pins the kit\'s default model: no freeze line carries --model, and the skill never asks for one', () => {
+  const freezes = npmRuns(readSkill()).filter((r) => r.script === 'freeze');
+  assert.ok(freezes.length > 0, 'the flow runs freeze');
+  for (const r of freezes) assert.ok(!r.args.includes('--model'), `\`${r.line}\`: the kit pins its default model`);
+  const section = sectionOf(readSkill(), 'Freeze').replace(/\s+/g, ' ');
+  assert.match(section, /Do not ask for a model/, 'the Freeze step says not to ask for a model');
+  assert.match(section, /`--model` only for a model the user names/, 'a model the user names is the one exception');
 });
 
 test('SKILL.md puts the kit\'s Kinds line beside the pooled Rule 0 word, filled from the body\'s evaluatedKinds, only when a kind was in shadow', () => {
