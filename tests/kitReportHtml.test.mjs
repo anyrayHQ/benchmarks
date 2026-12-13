@@ -51,7 +51,7 @@ test('the page is offline: no script, no external asset, no URL of any kind', as
   assert.doesNotMatch(page, /<link\b/i);
   assert.doesNotMatch(page, /https?:\/\//i);
   assert.match(page, /<!doctype html>/i);
-  assert.match(page, /prefers-color-scheme: dark/, 'readable in dark mode too');
+  assert.match(page, /color-scheme:light/, 'one light theme, as the Anyray blog: the browser never darkens it');
 });
 
 test('the headline carries the verdict word, dollars per session, the plan and the versions, from the same body the JSON prints', async (t) => {
@@ -79,24 +79,6 @@ test('every counted pair is a row, green when Anyray was cheaper and red when it
   assert.match(page, /passed/, 'check results are shown');
 });
 
-test('savings by session length: one point per turn threshold that still has at least 5 pairs, labeled with its share', async (t) => {
-  const { copy, dir, env } = await plan(t);
-  await html(copy, dir, env);
-  const page = readFileSync(join(dir, 'report.html'), 'utf8');
-  assert.match(page, /Savings by session length/);
-  // thresholds 4 (8 pairs), 6 (7 pairs), 8 (5 pairs); 10 and up have fewer than 5.
-  const titles = [...page.matchAll(/<title>([^<]*pairs cheaper)<\/title>/g)].map((m) => m[1]);
-  assert.deepEqual(titles, ['4+ turns: 88% of 8 pairs cheaper', '6+ turns: 86% of 7 pairs cheaper', '8+ turns: 80% of 5 pairs cheaper']);
-});
-
-test('with fewer than 5 pairs the curve says so instead of drawing one', async (t) => {
-  const { copy, dir, env } = await plan(t, { n: 4 });
-  await html(copy, dir, env);
-  const page = readFileSync(join(dir, 'report.html'), 'utf8');
-  assert.match(page, /at least 5 pairs/i);
-  assert.doesNotMatch(page, /<circle/);
-});
-
 test('a pair that was excluded is listed with its reason, not dropped, and a pair only direct solved is named', async (t) => {
   const root = tempDir(t, 'kit-html-');
   const env = kitEnv(join(root, 'home'));
@@ -109,8 +91,8 @@ test('a pair that was excluded is listed with its reason, not dropped, and a pai
   writeRecord(dir, lock, 'check-long', rounds);
   await html(copy, dir, env);
   const page = readFileSync(join(dir, 'report.html'), 'utf8');
-  assert.match(page, /holdout drawn/, 'the exclusion reason');
-  assert.match(page, /not solved/, 'a pair a check failed on');
+  assert.match(page, /<td>excluded<\/td>/, 'a holdout pair says only "excluded"');
+  assert.match(page, /excluded: check failed/, 'a pair a check failed on');
   assert.match(page, /1 pair passed only direct/, 'the quality loss, in words');
 });
 

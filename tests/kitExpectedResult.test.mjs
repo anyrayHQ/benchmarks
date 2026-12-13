@@ -55,13 +55,12 @@ test('the expectation never reaches the validated JSON body that is published', 
   json(await report(copy, dir, env, ['--json']), 'report --json');
 });
 
-test('the page shows the expectation, escaped', async (t) => {
+test('the page does not show the expectation', async (t) => {
   const root = tempDir(t, 'kit-expect-');
   const env = kitEnv(join(root, 'home'));
   const { copy, dir } = await syntheticPlan(root, { env, expect: 'Exit 0 and <b>no</b> lodash & done.' });
   assert.equal((await report(copy, dir, env, ['--html'])).status, 0);
   const page = readFileSync(join(dir, 'report.html'), 'utf8');
-  assert.ok(page.includes('Exit 0 and &lt;b&gt;no&lt;/b&gt; lodash &amp; done.'), 'escaped expectation missing');
-  assert.ok(!page.includes('<b>no</b>'), 'unescaped markup in the page');
-  assert.match(page, /Expected: not stated/);
+  assert.ok(!page.includes('lodash'), 'the expectation is not on the page');
+  assert.doesNotMatch(page, /Expected:/);
 });

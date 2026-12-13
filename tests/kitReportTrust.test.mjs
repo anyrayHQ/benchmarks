@@ -50,8 +50,8 @@ test('"vs prediction" says what it means: saved more, saved less, or inside the 
   const lines = human.split('\n');
   const checkLong = lines.find((l) => l.startsWith('check-long'));
   const shortTask = lines.find((l) => l.startsWith('short-task'));
-  assert.match(checkLong, /saved more than predicted/);
-  assert.match(shortTask, /saved less than predicted/);
+  assert.match(checkLong, /Below prediction/);
+  assert.match(shortTask, /Above prediction/);
   assert.doesNotMatch(human, /vs prediction (below|above|inside)\b/, 'the bare below/above words are gone');
   // The machine word stays.
   const verdict = json(await kitIn(copy.root, ['verdict', '--scenarios-dir', dir, '--json'], { env }), 'verdict --json');
