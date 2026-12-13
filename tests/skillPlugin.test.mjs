@@ -607,9 +607,9 @@ function sectionOf(text, heading) {
   return text.slice(start, end === -1 ? text.length : end);
 }
 
-test('the plugin and its marketplace entry are at 0.4.2, the release that reads the Claude Code sign-in off macOS', () => {
-  assert.equal(readJson(PLUGIN).version, '0.4.2');
-  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.2');
+test('the plugin and its marketplace entry are at 0.4.3, the release whose skill replaces a kit left by an earlier release', () => {
+  assert.equal(readJson(PLUGIN).version, '0.4.3');
+  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.3');
 });
 
 // ANY-3055: the freeze line once carried `--model <model>` with no source for it, so an agent
@@ -622,6 +622,22 @@ test('freeze pins the kit\'s default model: no freeze line carries --model, and 
   const section = sectionOf(readSkill(), 'Freeze').replace(/\s+/g, ' ');
   assert.match(section, /Do not ask for a model/, 'the Freeze step says not to ask for a model');
   assert.match(section, /`--model` only for a model the user names/, 'a model the user names is the one exception');
+});
+
+// A plugin update leaves the previous release's kit in the data dir. The skill reused only a
+// checkout at the pinned tag and said never to update a kit under an active plan, so a client
+// who froze a plan on 0.4.0, hit its bug, and updated the plugin had no route at all. The lock
+// records the kit commit it was frozen on, so the route is: replace the checkout and re-freeze,
+// unless paid rounds were already recorded under that plan.
+test('Preflight replaces a kit checkout at an older tag when no round is recorded, then re-freezes; recorded rounds keep their kit', () => {
+  const section = sectionOf(readSkill(), 'Preflight').replace(/\s+/g, ' ');
+  const version = readJson(PLUGIN).version;
+  assert.ok(section.includes(`fetch origin 'refs/tags/anyray-test--v${version}:refs/tags/anyray-test--v${version}'`), 'fetches the pinned tag into the existing checkout');
+  assert.ok(section.includes(`checkout -q --detach anyray-test--v${version}`), 'and checks it out');
+  assert.match(section, /`anyray-test\/\.kit-results\/<planHash>\/`/, 'names where recorded rounds live');
+  assert.match(section, /`--replace`/, 'a frozen plan is frozen again on the new kit');
+  assert.match(section, /recorded rounds keep (?:that|their) kit/i, 'a plan with recorded rounds keeps its kit');
+  assert.ok(!/update a kit under an active plan/.test(section), 'the blanket rule that left no route is gone');
 });
 
 test('SKILL.md puts the kit\'s Kinds line beside the pooled Rule 0 word, filled from the body\'s evaluatedKinds, only when a kind was in shadow', () => {

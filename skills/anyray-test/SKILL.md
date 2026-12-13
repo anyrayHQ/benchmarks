@@ -38,15 +38,31 @@ Write or Edit when available.
   `anyray-test--v<version>`. For this release the setup is:
 
   ```bash
-  git clone --branch anyray-test--v0.4.2 --single-branch https://github.com/anyrayHQ/benchmarks.git "${CLAUDE_PLUGIN_DATA}/kit"
+  git clone --branch anyray-test--v0.4.3 --single-branch https://github.com/anyrayHQ/benchmarks.git "${CLAUDE_PLUGIN_DATA}/kit"
   npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" ci
   git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse HEAD
-  git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse 'anyray-test--v0.4.2^{commit}'
+  git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse 'anyray-test--v0.4.3^{commit}'
   ```
 
   The two commits must match. Check the kit's scripts, lockfile and dependencies.
   An existing matching checkout needs no clone. Never use the dependency-free
-  plugin cache as the kit, follow main, or update a kit under an active plan.
+  plugin cache as the kit or follow main.
+
+  A checkout at an older tag is left by an earlier plugin release. Look in
+  `anyray-test/.kit-results/<planHash>/` for the frozen plan's round records.
+  With no plan frozen, or no records there, move the checkout to the pinned tag
+  and rerun doctor:
+
+  ```bash
+  git -C "${CLAUDE_PLUGIN_DATA}/kit" fetch origin 'refs/tags/anyray-test--v0.4.3:refs/tags/anyray-test--v0.4.3'
+  git -C "${CLAUDE_PLUGIN_DATA}/kit" checkout -q --detach anyray-test--v0.4.3
+  npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" ci
+  ```
+
+  The lock records the kit commit it was frozen on, so plan and freeze again on
+  the new kit, with `--replace` after review, before Start. Recorded rounds keep
+  their kit: never move a checkout under them. Finishing on a new kit needs a new
+  plan and Start.
   If the tag is missing, request the matching published release; do not fall back
   to an unpinned clone. If the data path is unresolved, report that blocker and
   use a supported marketplace install. A dependency failure needs a successful
