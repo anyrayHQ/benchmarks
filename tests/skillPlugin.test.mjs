@@ -607,9 +607,9 @@ function sectionOf(text, heading) {
   return text.slice(start, end === -1 ? text.length : end);
 }
 
-test('the plugin and its marketplace entry are at 0.4.1, the release whose run uses the model the plan froze (ANY-3055)', () => {
-  assert.equal(readJson(PLUGIN).version, '0.4.1');
-  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.1');
+test('the plugin and its marketplace entry are at 0.4.2, the release that reads the Claude Code sign-in off macOS', () => {
+  assert.equal(readJson(PLUGIN).version, '0.4.2');
+  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.2');
 });
 
 // ANY-3055: the freeze line once carried `--model <model>` with no source for it, so an agent
