@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { kitEnv, tempDir } from './kitFixtures.mjs';
 import { json } from './kitPlanFixtures.mjs';
-import { kitIn, leaks, pairRound, syntheticPlan, writeRecord } from './kitRunFixtures.mjs';
+import { kitIn, leaks, pairRound, syntheticPlan, writeNoise, writeRecord } from './kitRunFixtures.mjs';
 
 const html = (copy, dir, env, args = []) => kitIn(copy.root, ['report', '--scenarios-dir', dir, '--redact', '--html', ...args], { env });
 
@@ -60,6 +60,7 @@ test('the headline carries the verdict word, dollars per session, the plan and t
   const page = readFileSync(join(dir, 'report.html'), 'utf8');
   const body = json(await kitIn(copy.root, ['report', '--scenarios-dir', dir, '--redact', '--json'], { env }), 'report --json');
   assert.ok(page.includes(body.rule0Verdict), 'the pooled Rule 0 word');
+  assert.ok(!/Rule 0/i.test(page), 'the page never uses the term "Rule 0"');
   const { direct, anyray } = body.totals.costUsdPerSession;
   assert.ok(page.includes(`$${direct.toFixed(2)}`) && page.includes(`$${anyray.toFixed(2)}`), 'dollars per session for both arms');
   assert.ok(page.includes(lock.planHash.slice(0, 7)), 'the plan, by its short hash');
@@ -113,4 +114,27 @@ test('--html without --redact is a usage error, like every report', async (t) =>
   const child = await kitIn(copy.root, ['report', '--scenarios-dir', dir, '--html'], { env });
   assert.equal(child.status, 2);
   assert.equal(existsSync(join(dir, 'report.html')), false);
+});
+
+test('FAIL carries a star and a note when every pair that cost more is within normal variation', async (t) => {
+  const root = tempDir(t, 'kit-html-');
+  const env = kitEnv(join(root, 'home'));
+  const built = await syntheticPlan(root, { env, records: false });
+  // Every pair costs 15-20% more: the average is clearly higher (FAIL), each pair is inside the +/-1.96 SD band of SD 0.1.
+  const write = (sd) => {
+    writeRecord(built.dir, built.lock, 'check-long', [1.15, 1.2, 1.17, 1.16, 1.19, 1.18].map((b, i) => turnsRound(i + 1, 1, b, 6)));
+    writeNoise(built.dir, { sd });
+  };
+  write(0.1);
+  await html(built.copy, built.dir, env);
+  const page = readFileSync(join(built.dir, 'report.html'), 'utf8');
+  assert.match(page, /<b>FAIL\*<\/b>/, 'the verdict card carries the star');
+  assert.match(page, /\* Every pair that cost more is within normal variation\./, 'the note under it');
+  assert.doesNotMatch(page, /by more than normal variation/, 'no sentence that contradicts the note');
+
+  write(0.01);
+  await html(built.copy, built.dir, env);
+  const plain = readFileSync(join(built.dir, 'report.html'), 'utf8');
+  assert.match(plain, /<b>FAIL<\/b>/, 'no star when a pair is outside the normal variation');
+  assert.doesNotMatch(plain, /FAIL\*/);
 });

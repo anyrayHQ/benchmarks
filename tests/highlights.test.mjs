@@ -60,6 +60,9 @@ test('next step: hides on PASS; otherwise shows the kit\'s next step, or a plain
   assert.equal(nextStepRule({ word: 'PASS', verdict: verdict(), records: [] }).show, false);
   assert.equal(nextStepRule({ body: body(), verdict: verdict('Run 2 more pairs.'), records: [] }).data.step, 'Run 2 more pairs.');
   assert.match(nextStepRule({ body: body(), verdict: verdict(), records: [] }).data.step, /Run more pairs/);
+  const many = nextStepRule({ body: body(), records: [], verdict: { scenarios: [{ id: 'a', nextStep: 'Rule 0 already failed on these 5 pairs. Run 3 more pairs.' }, { id: 'b' }, { id: 'c', nextStep: 'Run 2 more pairs.' }] } }).data;
+  assert.deepEqual(many.steps, [{ id: 'a', step: 'The worst-pair check already failed on these 5 pairs. Run 3 more pairs.' }, { id: 'c', step: 'Run 2 more pairs.' }], 'one step per scenario, with its name, never the term Rule 0');
+  assert.equal(many.named, true);
   assert.match(nextStepRule({ body: body(), verdict: verdict('About 15398 more pairs ($30449.55) would tell ... That is a lot: ...'), records: [] }).data.step, /^Run more pairs/, 'never the thousands-of-pairs sentence');
 });
 
@@ -105,6 +108,8 @@ test('page verdict: FAIL only when the average cost is clearly higher; higher wi
   assert.equal(averageVerdict(mk([0.8, 1.3, 0.9, 1.4, 0.95, 1.05])).word, 'INCONCLUSIVE', 'mean +7%, but the interval includes 0');
   assert.equal(averageVerdict(mk([0.85, 1.25, 0.9, 1.22, 0.88, 0.8])).word, 'PASS', 'some pairs cost more, the average is lower');
   assert.equal(averageVerdict(mk([1.2])).word, 'INSUFFICIENT');
+  assert.equal(averageVerdict(mk([0.99, 1.0])).word, 'INSUFFICIENT', 'two cheaper pairs are below the kit minimum, not a PASS');
+  assert.equal(averageVerdict(mk([0.9, 0.95, 0.9])).word, 'PASS', 'the kit minimum of 3 pairs');
 });
 
 test('a lower average makes the whole page PASS: no next step, no lead card', () => {

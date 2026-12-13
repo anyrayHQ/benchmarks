@@ -74,9 +74,9 @@ function afterPooled(text) {
  *  cost per session (lib/highlights.mjs averageVerdict), so it is found by its rule text, not by
  *  the kit's Rule 0 word. */
 function rule0Card(page) {
-  const at = page.indexOf('Rule 0: Anyray must not raise the average cost per session');
+  const at = page.indexOf('<span>Anyray must not raise the average cost per session');
   const start = page.lastIndexOf('<div class="card">', at);
-  assert.ok(at !== -1 && start !== -1, 'the page has the Rule 0 card');
+  assert.ok(at !== -1 && start !== -1, 'the page has the verdict card');
   return page.slice(start, page.indexOf('</div>', start) + '</div>'.length);
 }
 
@@ -98,7 +98,7 @@ test('with no record carrying evaluated kinds the body has no evaluatedKinds fie
   assert.equal(typeof body.rule0Verdict, 'string', 'the body was built');
   assert.ok(!Object.hasOwn(body, 'evaluatedKinds'), `no evaluatedKinds: ${JSON.stringify(body.evaluatedKinds)}`);
   const text = await reportText(s);
-  assert.ok(!text.split('\n').some((l) => l.startsWith('Kinds:')), 'no Kinds line in the text report');
+  assert.ok(!text.split('\n').some((l) => l.startsWith('Optimizations:')), 'no Optimizations line in the text report');
   assert.doesNotMatch(await reportPage(s), /still in trial mode/, 'no shadow sentence on the page');
 });
 
@@ -151,7 +151,7 @@ test('the text report says how many of the kinds tested were still in shadow, on
   const body = await reportBody(s);
   assert.deepEqual(body.evaluatedKinds, { on: 4, shadow: 0 }, 'a zero shadow count is still disclosed in the body');
   const text = await reportText(s);
-  assert.ok(!text.split('\n').some((l) => l.startsWith('Kinds:')), `no Kinds line when nothing was in shadow: ${JSON.stringify(text.slice(-300))}`);
+  assert.ok(!text.split('\n').some((l) => l.startsWith('Optimizations:')), `no Optimizations line when nothing was in shadow: ${JSON.stringify(text.slice(-300))}`);
 });
 
 test('the HTML report puts the same sentence in the Rule 0 card, only when at least one kind was in shadow', async (t) => {

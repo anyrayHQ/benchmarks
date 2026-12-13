@@ -349,13 +349,14 @@ reason. These always show. The page also shows highlights (quality, normal
 spread, session length, turns, time, cache busts, next step), each only when a
 fixed rule in `lib/highlights.mjs` finds that the result favors Anyray. The same
 rules run for every test, so the highlights are not cherry-picking. Short of
-PASS, the large headline is the first good result that is true, with the Rule 0
-line under it word for word. The `--json` output lists the hidden highlights and
+PASS, the large headline is the first good result that is true, with the verdict
+line under it. The page never uses the term "Rule 0". The `--json` output lists the hidden highlights and
 why: that list is for Anyray, so do not show it on the page or in the summary.
 The page's verdict card judges the average cost per session over all counted
 pairs: FAIL only when Anyray's average is clearly higher (the 95% interval of the
 paired difference is above 0), INCONCLUSIVE when it is higher within that
-interval, PASS otherwise. It can differ from the kit's pooled Rule 0 word, which
+interval, PASS otherwise, INSUFFICIENT below 3 counted pairs. FAIL shows as
+"FAIL*" with a note when every pair that cost more is within normal variation. It can differ from the kit's pooled Rule 0 word, which
 judges the costliest pairs; the scenario table shows that as "Worst-pair check".
 In chat, still copy the kit's words as printed.
 
