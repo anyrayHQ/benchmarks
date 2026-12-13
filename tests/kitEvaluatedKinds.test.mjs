@@ -18,7 +18,7 @@ import { json } from './kitPlanFixtures.mjs';
 import { MARK, assertGatewayBody, clientTestBodySchema as gatewaySchema, kitIn, leaks, syntheticPlan, writeRecord } from './kitRunFixtures.mjs';
 import { TEST_KEY, TEST_PUBLISHED_ID, fakeTestGateway, keyOf } from './kitTestKeyFixtures.mjs';
 
-const kindsLine = (shadow, total) => `Kinds: ${shadow} of ${total} tested were still in shadow on your tenant; live traffic gets them only after promotion.`;
+const kindsLine = (shadow, total) => `Optimizations: ${shadow} of ${total} tested were still in trial mode for your organization; your live traffic gets them only after Anyray turns them on.`;
 const DROPPED = { code: 'evaluated_kinds_dropped', message: 'this gateway predates the shadow-kind disclosure; upgrade the gateway to show it.' };
 const RESULTS = '/connect/test/results';
 
@@ -70,10 +70,13 @@ function afterPooled(text) {
   assert.ok(at !== -1, `the text report has its Pooled Rule 0 line: ${JSON.stringify(text.slice(-400))}`);
   return lines[at + 1];
 }
-/** The Rule 0 card: from its verdict word to the card's closing tag. */
-function rule0Card(page, verdict) {
-  const start = page.indexOf(`<div class="card"><b>${verdict}</b>`);
-  assert.ok(start !== -1, `the page has the Rule 0 card for ${verdict}`);
+/** The Rule 0 card: from its opening tag to its closing tag. The page's card judges the average
+ *  cost per session (lib/highlights.mjs averageVerdict), so it is found by its rule text, not by
+ *  the kit's Rule 0 word. */
+function rule0Card(page) {
+  const at = page.indexOf('<span>Anyray must not raise the average cost per session');
+  const start = page.lastIndexOf('<div class="card">', at);
+  assert.ok(at !== -1 && start !== -1, 'the page has the verdict card');
   return page.slice(start, page.indexOf('</div>', start) + '</div>'.length);
 }
 
@@ -95,8 +98,8 @@ test('with no record carrying evaluated kinds the body has no evaluatedKinds fie
   assert.equal(typeof body.rule0Verdict, 'string', 'the body was built');
   assert.ok(!Object.hasOwn(body, 'evaluatedKinds'), `no evaluatedKinds: ${JSON.stringify(body.evaluatedKinds)}`);
   const text = await reportText(s);
-  assert.ok(!text.split('\n').some((l) => l.startsWith('Kinds:')), 'no Kinds line in the text report');
-  assert.doesNotMatch(await reportPage(s), /still in shadow/, 'no shadow sentence on the page');
+  assert.ok(!text.split('\n').some((l) => l.startsWith('Optimizations:')), 'no Optimizations line in the text report');
+  assert.doesNotMatch(await reportPage(s), /still in trial mode/, 'no shadow sentence on the page');
 });
 
 test('a record whose counts are not integers from 0 to 1000 is skipped, and no record field but on and shadow reaches the body', async (t) => {
@@ -148,7 +151,7 @@ test('the text report says how many of the kinds tested were still in shadow, on
   const body = await reportBody(s);
   assert.deepEqual(body.evaluatedKinds, { on: 4, shadow: 0 }, 'a zero shadow count is still disclosed in the body');
   const text = await reportText(s);
-  assert.ok(!text.split('\n').some((l) => l.startsWith('Kinds:')), `no Kinds line when nothing was in shadow: ${JSON.stringify(text.slice(-300))}`);
+  assert.ok(!text.split('\n').some((l) => l.startsWith('Optimizations:')), `no Optimizations line when nothing was in shadow: ${JSON.stringify(text.slice(-300))}`);
 });
 
 test('the HTML report puts the same sentence in the Rule 0 card, only when at least one kind was in shadow', async (t) => {
@@ -159,7 +162,7 @@ test('the HTML report puts the same sentence in the Rule 0 card, only when at le
   setKinds(s, { 'check-long': { on: 4, shadow: 0 } });
   const page = await reportPage(s);
   rule0Card(page, rule0Verdict);
-  assert.doesNotMatch(page, /still in shadow/, 'no sentence when nothing was in shadow');
+  assert.doesNotMatch(page, /still in trial mode/, 'no sentence when nothing was in shadow');
 });
 
 // ---- publish-result against a gateway that predates the field --------------------------------------

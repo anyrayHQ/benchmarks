@@ -87,7 +87,7 @@ test('no priced pair means no basis', () => {
 test('a pair that failed the check is named beside the number, whatever the verdict', () => {
   const h = headlineSaving({ direct: 1, anyray: 0.55, n: 2, unsolved: 2 }, 'PASS');
   assert.equal(h.big, '45%');
-  assert.match(h.caveat, /2 of 2 pairs failed the check on at least one arm/);
+  assert.match(h.caveat, /2 of 2 pairs failed the check in the direct run, the Anyray run or both/);
   assert.match(headlineSaving({ direct: 1, anyray: 0.55, n: 4, unsolved: 1 }, 'INCONCLUSIVE').caveat, /1 of 4 pairs failed the check.*Rule 0 INCONCLUSIVE/);
 });
 
@@ -105,7 +105,7 @@ test('when no pair counts the text report still leads with the cost comparison a
   const { copy, dir, env } = await allUnsolved(t);
   const child = await kitIn(copy.root, ['report', '--scenarios-dir', dir, '--redact'], { env });
   assert.equal(child.status, 0, child.stderr.slice(-300));
-  assert.match(child.stdout.split('\n')[0], /^49% lower cost per session \(3 of 3 pairs failed the check on at least one arm; Rule 0 /);
+  assert.match(child.stdout.split('\n')[0], /^49% lower cost per session \(3 of 3 pairs failed the check in the direct run, the Anyray run or both; Rule 0 /);
   assert.match(child.stdout, /Cost per session: direct \$1\.00, Anyray \$0\.51 \(49% lower\)/);
 });
 
@@ -114,6 +114,6 @@ test('when no pair counts the page still leads with the cost comparison and the 
   await kitIn(copy.root, ['report', '--scenarios-dir', dir, '--redact', '--html'], { env });
   const page = readFileSync(join(dir, 'report.html'), 'utf8');
   assert.match(page, /<b>49%<\/b><span>lower cost per session/);
-  assert.match(page, /3 of 3 pairs failed the check on at least one arm/);
+  assert.match(page, /3 of 3 pairs failed the check in the direct run, the Anyray run or both/);
   assert.match(page, /<b>\$1\.00 vs \$0\.51<\/b>/, 'the dollar card uses the same pairs as the headline');
 });

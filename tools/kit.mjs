@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderReportHtml } from '../lib/reportHtml.mjs';
+import { pickHighlights } from '../lib/highlights.mjs';
 import { claudeBinRequest, resolveClaudeBin, claudeVersion } from '../lib/claudeBin.mjs';
 import { KINDS_PIN, PlanError, assertGatewayAllowed, freezePlan, verifyPlan, resolveScenariosDir, runDefaults, gatewayHost, planAnswer, printPlanAnswer, validatedScenarios, expectedOf, benchmarksCommit } from '../lib/planLock.mjs';
 import { NOISE_ROUNDS, loadCatalog, classify, predictedHitRate, budgetPlan, formatPlan } from '../lib/planner.mjs';
@@ -179,7 +180,9 @@ try {
         if (command === 'report' && options.html) {
           const file = join(dir, 'report.html');
           writeFileSync(file, renderReportHtml({ body, verdict, records, lock }));
-          process.stdout.write(json ? JSON.stringify({ ok: true, command, file }) + '\n' : `${file}\n`);
+          // The JSON says which highlights the page showed and why the others were hidden; the page does not.
+          const { shown, hidden } = pickHighlights({ body, verdict, records, lock, basis: headlineBasis(records) ?? body.totals.costUsdPerSession });
+          process.stdout.write(json ? JSON.stringify({ ok: true, command, file, highlights: { shown, hidden } }) + '\n' : `${file}\n`);
         } else if (command === 'report') {
           process.stdout.write(json ? JSON.stringify(body) + '\n' : formatKitReport(verdict, body, headlineBasis(records)));
         } else {

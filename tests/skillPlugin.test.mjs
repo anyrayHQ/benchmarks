@@ -642,7 +642,7 @@ test('Preflight replaces a kit checkout at an older tag when no round is recorde
 
 test('SKILL.md puts the kit\'s Kinds line beside the pooled Rule 0 word, filled from the body\'s evaluatedKinds, only when a kind was in shadow', () => {
   const section = sectionOf(readSkill(), 'Verdict and report').replace(/\s+/g, ' ');
-  const line = 'Kinds: N of M tested were still in shadow on your tenant; live traffic gets them only after promotion.';
+  const line = 'Optimizations: N of M tested were still in trial mode for your organization; your live traffic gets them only after Anyray turns them on.';
   const at = section.indexOf(line);
   assert.ok(at !== -1, `the Verdict section carries the kit's line verbatim: ${line}`);
   assert.match(section, /`evaluatedKinds`/, 'filled from the report body\'s evaluatedKinds');

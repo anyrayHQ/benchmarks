@@ -131,8 +131,8 @@ How to read it:
   and the worst pair beside the median. See [Reading the verdict](docs/bench.md#reading-the-verdict).
 - **`Anyray passed 10 of 10, direct 10 of 10`:** your own check, run on both arms. A
   cheaper run that fails it is never a win.
-- **`Kinds:`** (when shown): how many kinds the test evaluated were still in shadow on
-  your tenant. Your live traffic gets them only after they are promoted.
+- **`Optimizations:`** (when shown): how many optimizations the test evaluated were still in
+  trial mode for your organization. Your live traffic gets them only after Anyray turns them on.
 - **`Next:`** (when the verdict cannot decide yet): for example
   `Next: Run 6 more pairs (about $12.00) to reach the minimum of 8.`, priced at your own
   pair cost. Running them is a new paid run with its own Start.
@@ -140,8 +140,9 @@ How to read it:
   Rule 0 judges the tail, so it can read FAIL on a tie; the Rule 0 word is never softened.
 
 Claude copies the verdict word for word and writes `anyray-test/report.html`: an offline
-page with no content from your task. It shows the headline, every scenario's tail, savings
-by session length and every pair with its checks. Paste a plan, verdict or report back to
+page with no content from your task. It always shows the verdict, the cost, every
+scenario's tail and every pair with its checks. Highlights (quality, turns, time, cache
+busts and more) show only when a fixed rule finds the result favors Anyray. Paste a plan, verdict or report back to
 Claude later to pick up where you left off.
 
 ### 8. Publish, if you want to

@@ -89,7 +89,7 @@ test('predicted vs actual: each scenario\'s median against the band frozen befor
   const out = json(await verdict(copy, dir, env), 'verdict --json');
   assert.equal(out.ok, true, JSON.stringify(out).slice(0, 400));
   const by = Object.fromEntries(out.scenarios.map((s) => [s.id, s]));
-  assert.equal(by['check-long'].vsPrediction, 'below', 'a median of 0.505 against a 0.75-0.85 band saved more than predicted');
+  assert.equal(by['check-long'].vsPrediction, 'below', 'a median of 0.505 against a 0.75-0.85 band was cheaper than predicted');
   assert.equal(by['short-task'].vsPrediction, 'above', 'a median of 1.29 against a 0.85-0.95 parity band');
   assert.equal(by.facts.vsPrediction, null, 'no shape, no band');
   assert.equal(by.docs.vsPrediction, null, 'a shape with too few public rounds has no band either');
