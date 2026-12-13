@@ -607,9 +607,9 @@ function sectionOf(text, heading) {
   return text.slice(start, end === -1 ? text.length : end);
 }
 
-test('the plugin and its marketplace entry are at 0.4.0, the release whose results disclose shadow kinds', () => {
-  assert.equal(readJson(PLUGIN).version, '0.4.0');
-  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.0');
+test('the plugin and its marketplace entry are at 0.4.1, the release whose run uses the model the plan froze (ANY-3055)', () => {
+  assert.equal(readJson(PLUGIN).version, '0.4.1');
+  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.1');
 });
 
 test('SKILL.md puts the kit\'s Kinds line beside the pooled Rule 0 word, filled from the body\'s evaluatedKinds, only when a kind was in shadow', () => {
