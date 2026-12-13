@@ -232,10 +232,13 @@ line: "N kinds will be evaluated on test sessions only."
 
 Show the scenarios, pins, predictions and ceiling and ask for approval to freeze.
 Put "Review plan (Recommended)" first when review is still needed. Approval to
-freeze is separate from Start. On approval, fill the confirmed pins and run:
+freeze is separate from Start. Do not ask for a model: freeze pins the kit's
+default, the model doctor probed, and noise and run use the pinned model. Pass
+`--model` only for a model the user names without being asked. On approval,
+fill the confirmed pins and run:
 
 ```bash
-npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" run -s freeze -- --scenarios-dir anyray-test --model <model> --provider <provider> --client claude-code --client-version <version> --gateway <gateway-url> --json
+npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" run -s freeze -- --scenarios-dir anyray-test --provider <provider> --client claude-code --client-version <version> --gateway <gateway-url> --json
 npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" run -s verify -- --scenarios-dir anyray-test --json
 ```
 
