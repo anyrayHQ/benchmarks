@@ -173,7 +173,7 @@ test('armConfig on bedrock: direct gets the AWS env; the anyray arm asks connect
   const bedrock = { profile: 'bench', region: 'us-east-1', model: 'us.anthropic.claude-sonnet-5' };
   const cfgDir = () => mkdtempSync(join(tmpdir(), 'bedrock-cfg-'));
   const direct = armConfig({ arm: 'direct', gatewayUrl: GW, runTag: {}, cfgDir: cfgDir(), provider: 'bedrock', bedrock });
-  assert.deepEqual(direct.procEnv, { CLAUDE_CODE_USE_BEDROCK: '1', AWS_PROFILE: 'bench', AWS_REGION: 'us-east-1' });
+  assert.deepEqual(direct.procEnv, { CLAUDE_CODE_USE_BEDROCK: '1', AWS_PROFILE: 'bench', AWS_REGION: 'us-east-1', ANTHROPIC_DEFAULT_OPUS_MODEL: 'us.anthropic.claude-opus-5-5' });
   assert.deepEqual(armConfig({ arm: 'direct', gatewayUrl: GW, runTag: {}, cfgDir: cfgDir() }).procEnv, {});
 
   let asked;
