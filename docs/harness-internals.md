@@ -181,6 +181,12 @@ setup records the model and where it came from (`setup.<arm>.smallFastModel`). A
 where the arms ran one model family on different models (`result.modelUsage`) is flagged
 in `modelsDiffer` with a warning. Neither Bedrock arm carries a subscription token.
 
+Arm A also gets `ANTHROPIC_DEFAULT_OPUS_MODEL` = Opus 5.5 in the same profile, or the main
+model when that is an Opus. No scenario calls it. Without it, Claude Code sends a 1-token
+request to every Opus it knows each time it starts, and an account that denies Opus logs
+each one as `AccessDenied`. The value must be an Opus id: Claude Code 2.1.307 treats any
+other model there as unset.
+
 ## Per-token agents
 
 **`sdk-docs`.** InvokeModel does not stream, and a long answer takes minutes, so the AWS
