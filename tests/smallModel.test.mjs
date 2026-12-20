@@ -37,7 +37,7 @@ test('resolveBedrock adds the small model on both paths: the gateway probe and a
 });
 
 test('the direct Bedrock session env names the small model; no other arm gets one from the harness', () => {
-  assert.deepEqual(bedrockDirectEnv(bedrock), { CLAUDE_CODE_USE_BEDROCK: '1', AWS_PROFILE: 'bench', AWS_REGION: 'us-east-1', ANTHROPIC_DEFAULT_HAIKU_MODEL: HAIKU });
+  assert.deepEqual(bedrockDirectEnv(bedrock), { CLAUDE_CODE_USE_BEDROCK: '1', AWS_PROFILE: 'bench', AWS_REGION: 'us-east-1', ANTHROPIC_DEFAULT_HAIKU_MODEL: HAIKU, ANTHROPIC_DEFAULT_OPUS_MODEL: 'us.anthropic.claude-opus-5-5' });
   assert.equal(SMALL_MODEL_ENV in bedrockDirectEnv({ profile: 'p', region: 'r' }), false, 'no small model resolved: Claude Code keeps its own');
 
   const direct = armConfig({ arm: 'direct', gatewayUrl: GW, runTag: {}, cfgDir: cfgDir(), provider: 'bedrock', bedrock });
@@ -51,6 +51,21 @@ test('the direct Bedrock session env names the small model; no other arm gets on
   assert.equal(SMALL_MODEL_ENV in gateway.procEnv, false);
   assert.equal(SMALL_MODEL_ENV in gateway.settings.env, false, 'the gateway arm asks for Claude Code\'s own Haiku');
   assert.equal('smallFastModel' in gateway.setup, false);
+});
+
+// Claude Code 2.1.307 on Bedrock sends a 1-token request to every Opus it knows at startup
+// unless this var names an Opus: a Sonnet id there counts as unpinned and it probes anyway.
+test('the direct Bedrock session names an Opus id, in the main model\'s profile, so Claude Code probes for none', () => {
+  const opusFor = (model) => bedrockDirectEnv({ profile: 'p', region: 'r', model }).ANTHROPIC_DEFAULT_OPUS_MODEL;
+  assert.equal(opusFor('us.anthropic.claude-sonnet-5'), 'us.anthropic.claude-opus-5-5');
+  assert.equal(opusFor('eu.anthropic.claude-sonnet-5'), 'eu.anthropic.claude-opus-5-5');
+  assert.equal(opusFor('us.anthropic.claude-opus-4-8'), 'us.anthropic.claude-opus-4-8', 'an Opus run keeps its own model as the alias');
+  assert.equal(opusFor(undefined), undefined, 'no main model resolved: Claude Code keeps its own');
+
+  const direct = armConfig({ arm: 'direct', gatewayUrl: GW, runTag: {}, cfgDir: cfgDir(), provider: 'bedrock', bedrock });
+  assert.equal(direct.procEnv.ANTHROPIC_DEFAULT_OPUS_MODEL, 'us.anthropic.claude-opus-5-5');
+  const seat = armConfig({ arm: 'direct', gatewayUrl: GW, runTag: {}, cfgDir: cfgDir() });
+  assert.equal('ANTHROPIC_DEFAULT_OPUS_MODEL' in seat.procEnv, false, 'the Anthropic API arm is left alone');
 });
 
 test('each arm\'s setup records its small/fast model and where it came from', () => {
