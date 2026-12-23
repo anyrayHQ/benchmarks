@@ -38,10 +38,10 @@ Write or Edit when available.
   `anyray-test--v<version>`. For this release the setup is:
 
   ```bash
-  git clone --branch anyray-test--v0.4.3 --single-branch https://github.com/anyrayHQ/benchmarks.git "${CLAUDE_PLUGIN_DATA}/kit"
+  git clone --branch anyray-test--v0.4.4 --single-branch https://github.com/anyrayHQ/benchmarks.git "${CLAUDE_PLUGIN_DATA}/kit"
   npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" ci
   git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse HEAD
-  git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse 'anyray-test--v0.4.3^{commit}'
+  git -C "${CLAUDE_PLUGIN_DATA}/kit" rev-parse 'anyray-test--v0.4.4^{commit}'
   ```
 
   The two commits must match. Check the kit's scripts, lockfile and dependencies.
@@ -54,8 +54,8 @@ Write or Edit when available.
   and rerun doctor:
 
   ```bash
-  git -C "${CLAUDE_PLUGIN_DATA}/kit" fetch origin 'refs/tags/anyray-test--v0.4.3:refs/tags/anyray-test--v0.4.3'
-  git -C "${CLAUDE_PLUGIN_DATA}/kit" checkout -q --detach anyray-test--v0.4.3
+  git -C "${CLAUDE_PLUGIN_DATA}/kit" fetch origin 'refs/tags/anyray-test--v0.4.4:refs/tags/anyray-test--v0.4.4'
+  git -C "${CLAUDE_PLUGIN_DATA}/kit" checkout -q --detach anyray-test--v0.4.4
   npm --prefix "${CLAUDE_PLUGIN_DATA}/kit" ci
   ```
 

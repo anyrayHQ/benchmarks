@@ -607,9 +607,9 @@ function sectionOf(text, heading) {
   return text.slice(start, end === -1 ? text.length : end);
 }
 
-test('the plugin and its marketplace entry are at 0.4.3, the release whose skill replaces a kit left by an earlier release', () => {
-  assert.equal(readJson(PLUGIN).version, '0.4.3');
-  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.3');
+test('the plugin and its marketplace entry are at 0.4.4, the release that reads the renamed savings fields', () => {
+  assert.equal(readJson(PLUGIN).version, '0.4.4');
+  assert.equal(readJson(MARKETPLACE).plugins?.find((p) => p?.name === 'anyray-test')?.version, '0.4.4');
 });
 
 // ANY-3055: the freeze line once carried `--model <model>` with no source for it, so an agent
